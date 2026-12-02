@@ -1,390 +1,183 @@
 <p align="center">
-  <img src="assets/SleepVLM_logo.png" alt="SleepVLM Logo" width="200">
+  <img src="assets/logo.png" alt="SleepVLM" width="200">
 </p>
 
 <h1 align="center">SleepVLM</h1>
 
 <p align="center">
-  <strong>Explainable and Rule-Grounded Sleep Staging via a Vision-Language Model</strong>
+  <strong>A Rule-Grounded Vision-Language Model for Auditable Sleep Staging</strong>
 </p>
 
 <p align="center">
   <a href="https://arxiv.org/abs/2603.26738">Paper</a> &nbsp;|&nbsp;
+  <a href="SleepVLM_Supplementary_Material.pdf">Supplementary Material</a> &nbsp;|&nbsp;
   <a href="https://github.com/Deng-GuiFeng/MASS-EX">MASS-EX Dataset</a> &nbsp;|&nbsp;
   <a href="https://huggingface.co/collections/Feng613/sleepvlm">Model Weights</a>
 </p>
 
----
-
-## Overview
-
-**SleepVLM** is a vision-language model that performs automated sleep staging from rendered polysomnography (PSG) waveform images, mimicking how human sleep technologists visually inspect PSG traces. Unlike conventional black-box classifiers, SleepVLM generates a predicted sleep stage (W, N1, N2, N3, R) together with cited AASM rule identifiers and a clinician-readable natural language rationale. The model is built on [Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct) and fine-tuned via LoRA through a two-phase training pipeline on the [MASS](https://borealisdata.ca/dataverse/MASS) dataset.
+SleepVLM performs automated sleep staging directly from rendered polysomnography (PSG) waveform images, mirroring visual scoring on a clinical display. For each 30-s epoch, the model predicts the sleep stage (W, N1, N2, N3, R), cites the applicable American Academy of Sleep Medicine (AASM) scoring rule identifiers, and generates a natural-language rationale grounded in channel-level waveform evidence—allowing every decision to be audited against both the clinical rules and the underlying traces.
 
 <p align="center">
-  <img src="assets/pipeline.png" alt="SleepVLM Pipeline" width="800">
+  <img src="assets/overview.png" alt="Overview of SleepVLM" width="820">
 </p>
 
-**Figure 1.** SleepVLM pipeline overview. PSG signals are rendered as standardized waveform images, then processed through a two-phase training framework: Phase 1 (waveform-perceptual pre-training) and Phase 2 (rule-grounded supervised fine-tuning).
+SleepVLM adapts a vision-language backbone via low-rank adaptation (LoRA) in two stages:
+
+1. **Waveform-perceptual pre-training (WPT)** trains the vision encoder and language model on single-epoch waveform images to read per-second spectral band powers and signal amplitudes directly from rendered traces, requiring no manual annotations.
+2. **Rule-grounded supervised fine-tuning (SFT)** freezes the vision encoder and trains the language model on three consecutive epoch images (*N*−1, *N*, *N*+1) with the complete 15-rule AASM set in the system prompt to generate the rationale, applicable rule identifiers, and sleep stage for the target epoch.
 
 <p align="center">
-  <img src="assets/qualitative_examples.png" alt="Qualitative Examples" width="800">
+  <img src="assets/examples.png" alt="Example outputs of SleepVLM" width="820">
 </p>
 
-**Figure 2.** Qualitative examples of rule-grounded model output. Each panel shows three consecutive PSG epoch images with the model's predicted sleep stage, cited AASM rule identifiers, and reasoning. Check marks denote correct classifications; crosses denote misclassifications.
+## Model Zoo
 
----
+| Model | Base Model | Precision | Size | Throughput | κ MASS-SS1 | κ ZUAMHCS | κ ABC | κ DCSM |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| [SleepVLM-3B](https://huggingface.co/Feng613/SleepVLM-3B) | Qwen2.5-VL-3B-Instruct | BF16 | 7.1 GB | 9.4 epochs/s | 0.767 | 0.743 | 0.640 | 0.717 |
+| [SleepVLM-3B-W4A16](https://huggingface.co/Feng613/SleepVLM-3B-W4A16) | Qwen2.5-VL-3B-Instruct | W4A16 | 3.2 GB | 9.9 epochs/s | 0.757 | 0.727 | 0.627 | 0.700 |
+| [SleepVLM-0.8B](https://huggingface.co/Feng613/SleepVLM-0.8B) | Qwen3.5-0.8B | BF16 | 1.7 GB | 14.3 epochs/s | 0.761 | 0.749 | 0.624 | 0.698 |
+| [SleepVLM-0.8B-W4A16](https://huggingface.co/Feng613/SleepVLM-0.8B-W4A16) | Qwen3.5-0.8B | W4A16 | 1.2 GB | 13.8 epochs/s | 0.760 | 0.739 | 0.620 | 0.687 |
 
-## Getting Started
+κ denotes Cohen's kappa over the pooled epochs of each test set (MASS-SS1: held-out test set; ZUAMHCS, ABC, and DCSM: external test sets). Throughput is measured with vLLM on a single NVIDIA RTX 5090 GPU at 256 concurrent requests. W4A16 checkpoints quantize language-model weights to 4-bit integers with 16-bit floating-point activations via Intel AutoRound.
 
-There are two paths depending on your goal:
+## Installation & Quick Start
 
-**Path A -- Inference only.** Download the pre-trained weights from HuggingFace (see [Pre-trained Models](#pre-trained-models)) and skip directly to the [Inference](#inference) section. You still need to preprocess your PSG data into waveform images (steps 1--3 of Data Preparation).
-
-**Path B -- Full reproduction.** Follow every section below in order, from Installation through Evaluation.
-
----
-
-## Installation
-
-### Prerequisites
-
-- Python 3.10+
-- CUDA 12.1+
-- 8 &times; NVIDIA A100 80GB (training) or 1 &times; NVIDIA RTX 4090 24GB (inference with quantization)
-
-### Setup
+`environment.yml` sets up the primary environment for preprocessing, training, quantization, rationale analysis, and local Transformers inference (Python 3.12, PyTorch 2.9.1, Transformers 5.2.0):
 
 ```bash
-# Clone the repository with the MASS-EX submodule
 git clone --recurse-submodules https://github.com/Deng-GuiFeng/SleepVLM.git
 cd SleepVLM
-
-# Create conda environment
-conda create -n SleepVLM python=3.10 && conda activate SleepVLM
-
-# Install training dependencies
-pip install -r requirements/train.txt
+conda env create -f environment.yml && conda activate sleepvlm
 ```
 
-> **Note on environments:** The separate `requirements/` files (train, inference, quantize) are provided due to version constraints encountered on the authors' hardware. On most modern machines, a single environment should work. Since SleepVLM is built on [Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct), the simplest approach is to follow the official Qwen2.5-VL installation guide -- if Qwen2.5-VL runs on your machine, SleepVLM will too. If you do encounter version conflicts, create a dedicated inference environment:
->
-> ```bash
-> conda create -n SleepVLM-infer python=3.10 && conda activate SleepVLM-infer
-> pip install -r requirements/inference.txt
-> ```
+For high-throughput batch serving, install [vLLM](https://github.com/vllm-project/vllm) in a dedicated Conda environment as documented in [docs/deployment.md](docs/deployment.md).
 
----
+Run single-epoch local inference on the bundled three-epoch example (`MASS-SS1/01-01-0053#926`):
+
+```bash
+hf download Feng613/SleepVLM-3B --local-dir models/SleepVLM-3B
+
+python scripts/infer.py --backend hf --model_path models/SleepVLM-3B \
+    --epoch_images assets/quickstart/epoch_prev.png assets/quickstart/epoch_curr.png assets/quickstart/epoch_next.png
+```
+
+The command stages the central target epoch (`epoch_curr.png`) using its preceding and subsequent epochs as temporal context, printing the raw generation (`output`) alongside the parsed `pred_stage`, `applicable_rules`, and `reasoning_text`. Reference output is provided in [`assets/quickstart/expected_output.json`](assets/quickstart/expected_output.json):
+
+```json
+{
+  "reasoning_text": "In the target epoch N, the EEG channels (F4-M1 yellow, C4-M1 green, O2-M1 red) exhibit low-amplitude mixed-frequency (LAMF) activity ... The EOG channels (LOC cyan, ROC magenta) display multiple conjugate, irregular, sharply peaked eye movements with initial deflections lasting <500 ms, characteristic of rapid eye movements (REMs) ...",
+  "applicable_rules": ["R.1"],
+  "sleep_stage": "R"
+}
+```
 
 ## Data Preparation
 
-### 1. Download the MASS dataset
-
-Apply for access and download the EDF files from the [MASS repository](https://borealisdata.ca/dataverse/MASS). Place the EDF files into the following directory structure:
-
-```
-data/MASS/
-├── SS1/edfs/     # 01-01-0001 PSG.edf, 01-01-0001 Base.edf, ...
-├── SS2/edfs/     # 01-02-0001 PSG.edf, 01-02-0001 Base.edf, ...
-├── SS3/edfs/     # 01-03-0001 PSG.edf, 01-03-0001 Base.edf, ...
-├── SS4/edfs/     # 01-04-0001 PSG.edf, ...
-└── SS5/edfs/     # 01-05-0001 PSG.edf, ...
-```
-
-Place all EDF files into the `edfs/` subdirectory under each subset.
-
-### 2. Download the base model
+SleepVLM processes six AASM-recommended PSG channels (`F4`, `C4`, `O2`, `LOC`, `ROC`, `Chin`). `scripts/preprocess.py` filters raw signals, resamples them to 100 Hz, and renders each 30-s epoch as a standardized 448 × 224 waveform image. Built-in loaders support MASS, ABC, DCSM, and custom EDF recordings; see [docs/data.md](docs/data.md) for dataset access, directory layouts, and custom channel mapping.
 
 ```bash
-huggingface-cli download Qwen/Qwen2.5-VL-3B-Instruct --local-dir models/Qwen2.5-VL-3B-Instruct
+# MASS-SS3 with sleep-stage annotations (SFT training and validation)
+python scripts/preprocess.py --loader mass --input_dir data/raw/MASS/SS3 --output_dir data/MASS-SS3
+
+# MASS-SS2 as unannotated data with per-second WPT targets (repeat for SS4 and SS5)
+python scripts/preprocess.py --loader mass --input_dir data/raw/MASS/SS2 --output_dir data/MASS-SS2 \
+    --unannotated --wpt_targets
+
+# Build JSONL training files
+python scripts/prepare_data.py --stage wpt --output_dir data/wpt
+python scripts/prepare_data.py --stage sft --output_dir data/sft
 ```
 
-### 3. Render waveform images
-
-This step preprocesses raw EDF signals (filtering, resampling) and renders 6-channel PSG waveforms as standardized images. Output images are saved to `data/MASS/SS*/images/` and WPT features to `data/MASS/SS*/wpt_features/`.
-
-```bash
-bash scripts/preprocess_all.sh
-```
-
-This will generate approximately 194,000 images across all subsets.
-
-### 4. Prepare Phase 1 (WPT) training data
-
-Generate the JSONL training file containing spectral and amplitude prediction targets for waveform-perceptual pre-training:
-
-```bash
-python scripts/prepare_wpt_data.py
-```
-
-### 5. Prepare Phase 2 (SFT) training data
-
-Generate the JSONL training file for rule-grounded supervised fine-tuning. This step uses the MASS-EX annotations (already included via the git submodule in `MASS-EX/`):
-
-```bash
-python scripts/prepare_sft_data.py
-```
-
----
+SFT supervision comes from [MASS-EX](https://github.com/Deng-GuiFeng/MASS-EX) (included as a git submodule on MASS-SS3): 5 training subjects carry fine-grained annotations (stage, rule identifiers, and expert-annotated rationale), 45 carry coarse annotations (stage and rule identifiers), and 12 validation subjects carry coarse annotations (`configs/splits/mass_ex.json`).
 
 ## Training
 
-### 6a. Phase 1 -- Waveform-Perceptual Pre-training (WPT)
-
-Train the vision encoder to perceive PSG waveform morphology by predicting per-second spectral and amplitude features from single-epoch images. Data: MASS-SS2/SS4/SS5 (85 subjects). The vision encoder is unfrozen in this phase.
+Stage configurations live in `configs/wpt.yaml` and `configs/sft.yaml`; any parameter can be overridden via CLI flags. The example below runs on 8 GPUs:
 
 ```bash
-bash scripts/train_phase1.sh
+hf download Qwen/Qwen2.5-VL-3B-Instruct --local-dir models/Qwen2.5-VL-3B-Instruct
+
+# 1. Waveform-perceptual pre-training (WPT)
+accelerate launch --multi_gpu --num_processes 8 scripts/train.py --config configs/wpt.yaml
+python scripts/merge_lora.py --adapter outputs/wpt/checkpoint-<step> \
+    --base_model models/Qwen2.5-VL-3B-Instruct --output_dir outputs/wpt/merged
+
+# 2. Rule-grounded supervised fine-tuning (SFT)
+accelerate launch --multi_gpu --num_processes 8 scripts/train.py --config configs/sft.yaml
+
+# 3. Validation checkpoint selection (highest pooled Cohen's kappa)
+python scripts/select_checkpoint.py --run_dir outputs/sft --base_model outputs/wpt/merged \
+    --images data/MASS-SS3/images --vllm_launcher "conda run --no-capture-output -n vllm"
 ```
 
-After training completes, merge the LoRA adapter into the base model. Training saves checkpoints as `epoch-{N}` and `checkpoint-{step}`; select the one with the lowest training loss:
+Replace `checkpoint-<step>` with the final step directory in `outputs/wpt/`. `scripts/select_checkpoint.py` merges each saved SFT adapter into the WPT backbone, evaluates it on the 12 validation subjects (`--vllm_launcher` invokes `vllm` from a separate environment, or pass `--backend hf` for Transformers), and saves the best model to `outputs/sft/selected`.
+
+To train the 0.8B backbone, pass `--model_family qwen3_5` with `Qwen/Qwen3.5-0.8B`. An optional third stage, rejection sampling fine-tuning (RFT), is implemented in `scripts/run_rft.py` and `configs/rft.yaml`. Full commands for all ablations and model variants are provided in [docs/reproduction.md](docs/reproduction.md).
+
+## Inference and Evaluation
 
 ```bash
-python scripts/merge_lora.py \
-    --adapter_path outputs/phase1_wpt/epoch-2 \
-    --output_path outputs/phase1_wpt/merged
+# Against a running vLLM server (or add --serve to launch one automatically):
+python scripts/infer.py --backend vllm --model_path models/SleepVLM-3B \
+    --api_base http://127.0.0.1:8000/v1 \
+    --images data/MASS-SS1/images --output outputs/predictions/MASS-SS1.jsonl
+
+python scripts/evaluate.py --predictions outputs/predictions/MASS-SS1.jsonl --output outputs/metrics.json
 ```
 
-### 6b. Phase 2 -- Rule-Grounded Supervised Fine-tuning (SFT)
+`scripts/infer.py` outputs one JSON record per target epoch containing the ground-truth label, raw generation, and parsed `pred_stage`, `applicable_rules`, and `reasoning_text`. `scripts/evaluate.py` computes pooled accuracy, macro-F1, Cohen's kappa, and per-stage F1 with 95% confidence intervals from 1,000 recording-level bootstrap resamples, along with the unweighted mean across test sets.
 
-Fine-tune the model to predict sleep stages with AASM rule citations and reasoning. Data: MASS-SS3 via MASS-EX (50 training subjects, 12 validation subjects). The vision encoder is frozen; LoRA is applied to the language model only. Use the merged Phase 1 checkpoint as the base model:
+## Quantization and Benchmarking
 
 ```bash
-MODEL_PATH=outputs/phase1_wpt/merged bash scripts/train_phase2.sh
+python scripts/quantize.py --model_path models/SleepVLM-3B --output_dir outputs/SleepVLM-3B-W4A16
+
+# Run inside the vLLM environment:
+python scripts/benchmark_speed.py --model_path models/SleepVLM-3B --images data/MASS-SS1/images
 ```
 
-After training completes, select the best checkpoint by evaluating all saved checkpoints on the 12-subject MASS-SS3 validation set. This script automatically merges each LoRA adapter, launches vLLM servers, runs inference on the validation split, and reports per-checkpoint metrics:
+`scripts/quantize.py` runs architecture-aware W4A16 post-training quantization with Intel AutoRound, and `scripts/benchmark_speed.py` benchmarks offline vLLM throughput. See [docs/deployment.md](docs/deployment.md) for serving and quantization details.
 
-```bash
-# Requires the inference environment (vLLM)
-conda activate SleepVLM-infer
-bash scripts/validate_checkpoints.sh
+## Rationale Analyses
+
+`scripts/analyze_rationale.py` provides five sub-commands for rationale and pre-training evaluation (see [docs/reproduction.md](docs/reproduction.md)):
+
+| Sub-command | Description |
+| :--- | :--- |
+| `rule-audit` | LLM-judged mention rates across 11 stage-defining AASM onset criteria |
+| `expert-sample` | Stage-stratified sampling of target epochs for blinded expert evaluation |
+| `attention` | Token-to-image attention alignment across channels, detected waveform events, and adjacent epochs |
+| `occlusion` | Stage-change and feature-withdrawal rates under channel-group and adjacent-epoch occlusion |
+| `wpt-readout` | Per-second spectral band-power and amplitude readout accuracy after WPT |
+
+## Repository Structure
+
+```text
+configs/      Stage configs (WPT, SFT, RFT, inference, quantization, analysis) and MASS-EX subject split
+sleepvlm/     Core package: data, prompts, training, inference, evaluation, analysis, quantization
+scripts/      CLI entry points and Slurm job templates (scripts/slurm/)
+tests/        Unit test suite (pytest)
+docs/         Data preparation, reproduction, and deployment guides
+MASS-EX/      Expert-annotated sleep staging dataset (git submodule)
 ```
-
-The script prints a summary with the best checkpoint by Cohen's kappa. Then merge the selected checkpoint for inference:
-
-```bash
-python scripts/merge_lora.py \
-    --adapter_path outputs/phase2_sft/checkpoint-9000 \
-    --output_path outputs/phase2_sft/merged
-```
-
-### 6c. (Optional) W4A16 Post-Training Quantization
-
-Quantize the trained model to 4-bit weights with 16-bit activations (W4A16) using [Intel AutoRound](https://github.com/intel/auto-round) for efficient single-GPU deployment. This reduces model size from ~7 GB to ~3 GB with minimal performance loss.
-
-Quantization requires a separate environment:
-
-```bash
-conda create -n SleepVLM-quant python=3.10 && conda activate SleepVLM-quant
-pip install -r requirements/quantize.txt
-```
-
-Run quantization with stratified calibration data from the SFT training set:
-
-```bash
-python scripts/quantize.py \
-    --model_path outputs/phase2_sft/merged \
-    --output_dir outputs/phase2_sft/quantized_w4a16 \
-    --calibration_jsonl data/phase2_sft/train.jsonl \
-    --image_base_dir data \
-    --num_samples 5000 \
-    --seqlen 3140
-```
-
-The quantized model can be served with vLLM using `--quantization auto-round --dtype float16` (automatically detected by `run_inference.sh`).
-
----
-
-## Inference
-
-Inference uses vLLM to serve the model. If you installed training and inference dependencies in separate environments, switch to the inference environment first:
-
-```bash
-conda activate SleepVLM-infer
-```
-
-Run inference on the MASS-SS1 test set (53 subjects). The script automatically launches one vLLM server per available GPU, runs parallel inference, and shuts down the servers when finished:
-
-```bash
-# Using a locally trained checkpoint
-MODEL_PATH=outputs/phase2_sft/merged bash scripts/run_inference.sh
-
-# Using pre-trained weights downloaded to models/
-MODEL_PATH=models/SleepVLM-3B bash scripts/run_inference.sh
-```
-
-Results are saved to `outputs/eval/results.jsonl` by default. Override the output directory with `OUTPUT_DIR`:
-
-```bash
-MODEL_PATH=models/SleepVLM-3B OUTPUT_DIR=outputs/eval_bf16 bash scripts/run_inference.sh
-```
-
-### Evaluation
-
-Compute classification metrics (accuracy, macro-F1, Cohen's kappa, per-class F1, confusion matrix) from the inference results:
-
-```bash
-python scripts/evaluate.py \
-    --results_jsonl outputs/eval_bf16/results.jsonl \
-    --output_dir outputs/eval_bf16
-```
-
-This produces `MASS-SS1_metrics.json` (per-subject and overall metrics) and `evaluation_results.json`.
-
----
-
-## Pre-trained Models
-
-| Model | Precision | Size | HuggingFace |
-|-------|-----------|------|-------------|
-| SleepVLM-3B | BF16 | ~7 GB | [Feng613/SleepVLM-3B](https://huggingface.co/Feng613/SleepVLM-3B) |
-| SleepVLM-3B-W4A16 | INT4 | ~3 GB | [Feng613/SleepVLM-3B-W4A16](https://huggingface.co/Feng613/SleepVLM-3B-W4A16) |
-
----
-
-## Project Structure
-
-```
-SleepVLM/
-├── README.md                          # This file
-├── LICENSE                            # Apache License 2.0
-├── CITATION.cff                       # Machine-readable citation metadata
-├── split.json                         # Train/val/test subject split
-├── .gitignore
-├── .gitmodules                        # MASS-EX as git submodule
-├── requirements/                      # Python dependencies (per environment)
-│   ├── train.txt                      #   Training
-│   ├── inference.txt                  #   Inference (vLLM)
-│   └── quantize.txt                   #   Quantization (AutoRound)
-│
-├── assets/                            # Logo and figures for README
-│   ├── SleepVLM_logo.png
-│   └── pipeline.png
-│
-├── MASS-EX/                           # Git submodule: expert annotations for MASS-SS3
-│   ├── annotations/{fine,coarse}/     # Sleep staging annotations
-│   ├── scripts/                       # MASS-SS3 preprocessing utilities
-│   └── sleep_staging_rules.md         # 15 AASM-based scoring rules
-│
-├── configs/                           # Reference configuration files (YAML)
-│   ├── phase1_wpt.yaml
-│   ├── phase2_sft.yaml
-│   ├── quantization.yaml
-│   └── inference.yaml
-│
-├── data/                              # Data directory (gitignored, user-generated)
-│   └── MASS/
-│       ├── SS1/                       # Held-out test set (53 subjects)
-│       │   ├── edfs/                  #   Raw EDF files (from MASS)
-│       │   └── images/                #   Rendered waveform images
-│       ├── SS2/                       # Phase 1 WPT (19 subjects)
-│       │   ├── edfs/, images/, wpt_features/
-│       ├── SS3/                       # Phase 2 SFT (62 subjects)
-│       │   ├── edfs/, images/
-│       ├── SS4/                       # Phase 1 WPT (40 subjects)
-│       │   ├── edfs/, images/, wpt_features/
-│       └── SS5/                       # Phase 1 WPT (26 subjects)
-│           ├── edfs/, images/, wpt_features/
-│
-├── sleepvlm/                          # Main Python package
-│   ├── __init__.py
-│   ├── data/
-│   │   ├── preprocess.py              # Unified MASS preprocessing (all subsets)
-│   │   ├── renderer.py                # PSG waveform image rendering
-│   │   └── wpt_targets.py             # Phase 1 spectral/amplitude target generation
-│   ├── prompts/                       # System prompts for each training phase
-│   │   ├── phase1_wpt.md              # WPT system prompt
-│   │   ├── phase2_sft_fine.md         # SFT fine-track prompt (with reasoning)
-│   │   └── phase2_sft_coarse.md       # SFT coarse-track prompt (rules only)
-│   ├── training/
-│   │   └── train.py                   # Unified LoRA training (Phase 1 & 2)
-│   ├── inference/
-│   │   └── predict.py                 # Batch inference via vLLM
-│   └── evaluation/
-│       ├── metrics.py                 # Acc, Macro-F1, Kappa, per-class F1
-│       └── parse_output.py            # Parse structured model JSON output
-│
-└── scripts/                           # CLI scripts & launch helpers
-    ├── preprocess_all.sh              # Preprocess all MASS subsets
-    ├── prepare_wpt_data.py            # Prepare Phase 1 training JSONL
-    ├── prepare_sft_data.py            # Prepare Phase 2 training JSONL
-    ├── train_phase1.sh                # Launch Phase 1 WPT training
-    ├── train_phase2.sh                # Launch Phase 2 SFT training
-    ├── validate_checkpoints.sh        # Evaluate all checkpoints on validation set
-    ├── run_inference.sh               # Launch vLLM servers & run inference
-    ├── merge_lora.py                  # Merge LoRA adapters into base model
-    ├── quantize.py                    # W4A16 post-training quantization
-    └── evaluate.py                    # Compute evaluation metrics
-```
-
----
-
-## Datasets
-
-### MASS (Montreal Archive of Sleep Studies)
-
-This project uses the following MASS subsets. Apply for access at the [MASS repository](https://borealisdata.ca/dataverse/MASS).
-
-| Subset | Subjects | Role in SleepVLM | Scoring Standard |
-|--------|----------|-------------------|-----------------|
-| MASS-SS1 | 53 | Held-out test set | AASM (30-s epochs) |
-| MASS-SS2 | 19 | Phase 1 WPT | R&K (20-s epochs) |
-| MASS-SS3 | 62 | Phase 2 SFT (5 fine + 45 coarse training, 12 validation) | AASM (30-s epochs) |
-| MASS-SS4 | 40 | Phase 1 WPT | R&K (20-s epochs) |
-| MASS-SS5 | 26 | Phase 1 WPT | R&K (20-s epochs) |
-
-> **Note:** Phase 1 WPT does not use sleep stage labels -- it trains the model to perceive waveform morphology via spectral/amplitude prediction. The R&K scoring standard and 20-s epoch duration of SS2/SS4/SS5 therefore do not affect WPT supervision targets.
-
-### MASS-EX (Expert Annotations)
-
-[MASS-EX](https://github.com/Deng-GuiFeng/MASS-EX) provides expert-annotated data for all 62 MASS-SS3 subjects, containing:
-
-- **Fine annotations** (5 subjects, 5,006 epochs): sleep stage + AASM rule identifiers + expert-written rationale
-- **Coarse annotations** (57 subjects, 54,187 epochs): sleep stage + AASM rule identifiers
-
-MASS-EX is included in this repository as a git submodule. If you cloned with `--recurse-submodules`, the annotations are already present in `MASS-EX/`. See the [MASS-EX README](https://github.com/Deng-GuiFeng/MASS-EX#readme) for details on the annotation pipeline and format.
-
----
 
 ## Citation
 
-If you use SleepVLM or MASS-EX in your research, please cite:
-
 ```bibtex
 @article{deng2026sleepvlm,
-  author        = {Deng, Guifeng and Wang, Pan and Wang, Jiquan and Rao, Shuying and Xie, Junyi and Guo, Wanjun and Li, Tao and Jiang, Haiteng},
-  title         = {{SleepVLM}: Explainable and Rule-Grounded Sleep Staging
-                   via a Vision-Language Model},
-  journal       = {arXiv preprint arXiv:2603.26738},
-  year          = {2026},
-  eprint        = {2603.26738},
-  archivePrefix = {arXiv},
-  primaryClass  = {cs.CV},
-  doi           = {10.48550/arXiv.2603.26738}
-}
-
-@dataset{deng2026massex,
-  author    = {Deng, Guifeng and Wang, Pan and Li, Tao and Jiang, Haiteng},
-  title     = {{MASS-EX}: Expert-Annotated Dataset for Interpretable Sleep Staging},
-  year      = {2026},
-  publisher = {Zenodo},
-  version   = {1.0.0},
-  doi       = {10.5281/zenodo.19087197}
+  title   = {{SleepVLM}: A Rule-Grounded Vision-Language Model for Auditable Sleep Staging},
+  author  = {Deng, Guifeng and Wang, Pan and Niu, Mengfan and Wang, Jiquan and Rao, Shuying and Xie, Junyi and
+             Chen, Xi'ang and Zhao, Sha and Pan, Gang and Guo, Wanjun and Li, Jianjun and Li, Tao and Jiang, Haiteng},
+  journal = {arXiv preprint arXiv:2603.26738},
+  year    = {2026}
 }
 ```
 
----
+If you use the MASS-EX annotations, please also cite the [MASS-EX dataset](https://doi.org/10.5281/zenodo.19087197).
 
 ## License
 
-- **Code:** [Apache License 2.0](LICENSE)
-- **MASS-EX annotations:** [CC BY-NC 4.0](MASS-EX/LICENSE)
-- **MASS PSG signals:** subject to the [MASS data use agreement](https://borealisdata.ca/dataverse/MASS)
+Code in this repository is released under the [Apache License 2.0](LICENSE). `SleepVLM-3B` and `SleepVLM-3B-W4A16` are derived from `Qwen2.5-VL-3B-Instruct` and distributed under the Qwen Research License; `SleepVLM-0.8B` and `SleepVLM-0.8B-W4A16` are derived from `Qwen3.5-0.8B` and distributed under the Apache License 2.0. Underlying PSG datasets (MASS, ABC, DCSM) remain subject to their respective data use agreements.
 
----
-
-## Acknowledgements
-
-This work was supported by the National Science and Technology Major Project, the National Natural Science Foundation of China, and the Key R&D Program of Zhejiang. See the paper for full acknowledgements.
-
-We thank the developers of [Qwen2.5-VL](https://github.com/QwenLM/Qwen2.5-VL), [vLLM](https://github.com/vllm-project/vllm), [Intel AutoRound](https://github.com/intel/auto-round), and the [MASS](https://borealisdata.ca/dataverse/MASS) team for making their resources publicly available.
+SleepVLM is intended solely for research and is not a medical device; its outputs must not be used for clinical diagnosis or patient care.

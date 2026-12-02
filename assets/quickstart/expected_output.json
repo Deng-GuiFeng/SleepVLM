@@ -1,0 +1,7 @@
+{
+  "reasoning_text": "In the target epoch N, the EEG channels (F4-M1 yellow, C4-M1 green, O2-M1 red) exhibit low-amplitude mixed-frequency (LAMF) activity with peak-to-peak amplitudes consistently occupying less than 25% of their respective channel heights (corresponding to <25 µV), dominated by 4-7 Hz theta frequencies. No alpha rhythm (8-13 Hz) is observed in the O2-M1 channel, and no high-amplitude slow waves (>75 µV) or defining waveforms for N2 (K-complexes/spindles) are present. The EOG channels (LOC cyan, ROC magenta) display multiple conjugate, irregular, sharply peaked eye movements with initial deflections lasting <500 ms, characteristic of rapid eye movements (REMs), occurring prominently between 2-8 seconds and 15-25 seconds. The chin EMG channel (blue) shows minimal baseline activity with peak-to-peak amplitudes occupying less than 10% of the channel height (corresponding to <8 µV), representing the lowest muscle tone observed across all channels. These features collectively satisfy the triad for REM sleep: LAMF EEG activity, low chin EMG tone at the minimum level, and definitive REMs. The epoch lacks wakefulness features (alpha rhythm or eye blinks), N1 features (vertex waves or slow eye movements), N2 features (K-complexes/spindles), and N3 features (slow wave activity). Contextual analysis shows consistent LAMF EEG and low EMG in adjacent epochs, but the presence of REMs in the target epoch specifically meets the primary criterion for stage R.",
+  "applicable_rules": [
+    "R.1"
+  ],
+  "sleep_stage": "R"
+}

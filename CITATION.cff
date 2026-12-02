@@ -1,7 +1,8 @@
 cff-version: 1.2.0
-title: "SleepVLM: Explainable and Rule-Grounded Sleep Staging via a Vision-Language Model"
+title: "SleepVLM: A Rule-Grounded Vision-Language Model for Auditable Sleep Staging"
 message: "If you use this software, please cite the paper below."
 type: software
+version: 1.0.0
 authors:
   - family-names: Deng
     given-names: Guifeng
@@ -11,18 +12,42 @@ authors:
     given-names: Pan
     orcid: "https://orcid.org/0009-0001-6664-6934"
     affiliation: Wenzhou Medical University
+  - family-names: Niu
+    given-names: Mengfan
+    orcid: "https://orcid.org/0009-0007-0975-9397"
+    affiliation: Zhejiang University
   - family-names: Wang
     given-names: Jiquan
+    orcid: "https://orcid.org/0000-0002-1621-1836"
     affiliation: Zhejiang University
   - family-names: Rao
     given-names: Shuying
+    orcid: "https://orcid.org/0009-0006-2348-8223"
     affiliation: Zhejiang University
   - family-names: Xie
     given-names: Junyi
+    orcid: "https://orcid.org/0009-0007-4198-1991"
+    affiliation: Zhejiang University
+  - family-names: Chen
+    given-names: "Xi'ang"
+    orcid: "https://orcid.org/0009-0008-5061-4699"
+    affiliation: Zhejiang University
+  - family-names: Zhao
+    given-names: Sha
+    orcid: "https://orcid.org/0000-0003-4628-5198"
+    affiliation: Zhejiang University
+  - family-names: Pan
+    given-names: Gang
+    orcid: "https://orcid.org/0000-0002-4049-6181"
     affiliation: Zhejiang University
   - family-names: Guo
     given-names: Wanjun
+    orcid: "https://orcid.org/0000-0002-0517-3352"
     affiliation: Zhejiang University
+  - family-names: Li
+    given-names: Jianjun
+    orcid: "https://orcid.org/0000-0002-9438-1689"
+    affiliation: "Sleemon Healthy Sleep Technology Co., Ltd."
   - family-names: Li
     given-names: Tao
     orcid: "https://orcid.org/0000-0003-3831-901X"
@@ -35,24 +60,47 @@ repository-code: "https://github.com/Deng-GuiFeng/SleepVLM"
 license: Apache-2.0
 preferred-citation:
   type: article
-  title: "SleepVLM: Explainable and Rule-Grounded Sleep Staging via a Vision-Language Model"
+  title: "SleepVLM: A Rule-Grounded Vision-Language Model for Auditable Sleep Staging"
   authors:
     - family-names: Deng
       given-names: Guifeng
+      orcid: "https://orcid.org/0009-0001-1940-7797"
     - family-names: Wang
       given-names: Pan
+      orcid: "https://orcid.org/0009-0001-6664-6934"
+    - family-names: Niu
+      given-names: Mengfan
+      orcid: "https://orcid.org/0009-0007-0975-9397"
     - family-names: Wang
       given-names: Jiquan
+      orcid: "https://orcid.org/0000-0002-1621-1836"
     - family-names: Rao
       given-names: Shuying
+      orcid: "https://orcid.org/0009-0006-2348-8223"
     - family-names: Xie
       given-names: Junyi
+      orcid: "https://orcid.org/0009-0007-4198-1991"
+    - family-names: Chen
+      given-names: "Xi'ang"
+      orcid: "https://orcid.org/0009-0008-5061-4699"
+    - family-names: Zhao
+      given-names: Sha
+      orcid: "https://orcid.org/0000-0003-4628-5198"
+    - family-names: Pan
+      given-names: Gang
+      orcid: "https://orcid.org/0000-0002-4049-6181"
     - family-names: Guo
       given-names: Wanjun
+      orcid: "https://orcid.org/0000-0002-0517-3352"
+    - family-names: Li
+      given-names: Jianjun
+      orcid: "https://orcid.org/0000-0002-9438-1689"
     - family-names: Li
       given-names: Tao
+      orcid: "https://orcid.org/0000-0003-3831-901X"
     - family-names: Jiang
       given-names: Haiteng
+      orcid: "https://orcid.org/0000-0003-0739-8413"
   year: 2026
   doi: "10.48550/arXiv.2603.26738"
   url: "https://arxiv.org/abs/2603.26738"
