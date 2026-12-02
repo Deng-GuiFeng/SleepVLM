@@ -1,24 +1,22 @@
-# Inference configuration for SleepVLM evaluation
+# Sleep staging inference
 #
-# Uses vLLM for efficient batch inference.
-# Near-deterministic decoding for reproducible results.
+# backend: vllm sends requests to a running vLLM server (docs/deployment.md);
+#          hf generates locally with Transformers (greedy decoding).
 
-model_path: outputs/phase2_sft/merged
-system_prompt: sleepvlm/prompts/phase2_sft_fine.md
+backend: vllm
+model_path: models/SleepVLM-3B
+prompt: sft_fine                    # staging prompt in sleepvlm/prompts
 
-# Decoding parameters
-temperature: 1.0e-6   # Near-deterministic
+# Decoding (vLLM backend)
+temperature: 1.0e-6
 top_p: 0.8
 max_tokens: 1024
 
-# vLLM server configuration
-tensor_parallel_size: 1
-max_model_len: 5000
-gpu_memory_utilization: 0.9
+# vLLM client
+api_base: [http://127.0.0.1:8000/v1]
+num_workers: 64
+vllm_launcher: ""                   # command prefix for --serve when vLLM lives in another environment
+port: 8000
 
-# Multi-modal processor
-min_pixels: 3136     # Minimum for vLLM
-max_pixels: 1003520
-
-# Parallelism
-num_threads: 64
+# Transformers backend
+batch_size: 8
