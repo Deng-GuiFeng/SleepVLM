@@ -1,0 +1,31 @@
+# Rejection sampling fine-tuning (RFT), an optional third stage after SFT
+#
+# Training data: the responses selected for the coarse-annotated subjects, mixed with the
+# fine-grained annotations (scripts/run_rft.py). The selected SFT checkpoint is
+# fine-tuned with the SFT optimization settings.
+
+model_family: qwen2_5_vl
+model_path: outputs/sft/selected
+train_file: data/rft/train.jsonl
+image_root: data
+output_dir: outputs/rft
+
+freeze_vision_encoder: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+
+num_train_epochs: 5
+per_device_train_batch_size: 6      # 8 GPUs: effective batch size 48
+gradient_accumulation_steps: 1
+learning_rate: 1.0e-4
+adam_betas: [0.9, 0.95]
+adam_epsilon: 1.0e-8
+weight_decay: 0.1
+max_grad_norm: 1.0
+warmup_ratio: 0.03
+lr_scheduler_type: linear
+bf16: true
+
+save_steps: 1000                    # the checkpoint at the end of training is used
+seed: 42

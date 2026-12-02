@@ -1,0 +1,35 @@
+# Rule-grounded supervised fine-tuning (SFT)
+#
+# Input:  three consecutive epoch images (preceding, target, subsequent).
+# Target: rationale, applicable rule identifiers, and sleep stage (fine-grained annotations);
+#         rule identifiers and sleep stage (coarse annotations).
+# The vision encoder is frozen; LoRA adapts all linear layers of the language model.
+#
+# model_path is the merged WPT checkpoint. Model variants use the same settings
+# with a different model_path or train_file (see docs/reproduction.md).
+
+model_family: qwen2_5_vl
+model_path: outputs/wpt/merged
+train_file: data/sft/train.jsonl
+image_root: data
+output_dir: outputs/sft
+
+freeze_vision_encoder: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+
+num_train_epochs: 15
+per_device_train_batch_size: 6      # 8 GPUs: effective batch size 48
+gradient_accumulation_steps: 1
+learning_rate: 1.0e-4
+adam_betas: [0.9, 0.95]
+adam_epsilon: 1.0e-8
+weight_decay: 0.1
+max_grad_norm: 1.0
+warmup_ratio: 0.03
+lr_scheduler_type: linear
+bf16: true
+
+save_steps: 1000                    # the checkpoint with the highest validation kappa is selected
+seed: 42
