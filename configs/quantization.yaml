@@ -1,18 +1,23 @@
-# W4A16 Post-Training Quantization using Intel AutoRound
+# Post-training quantization with Intel AutoRound (W4A16)
 #
-# Quantizes the language model weights to 4-bit integers while
-# keeping activations in 16-bit floating point (W4A16).
-# Vision encoder and lm_head are kept in FP16 precision.
+# The linear layers of the language model are quantized to 4-bit integer weights;
+# activations stay in 16-bit floating point. The vision encoder, the output head, and the
+# token-mixing modules of the linear-attention blocks of Qwen3.5 keep 16-bit floating-point weights.
+#
+# model_path is a merged checkpoint of either base model (Qwen2.5-VL-3B or Qwen3.5-0.8B).
 
-model_path: outputs/phase2_sft/merged
-output_dir: outputs/phase2_sft/quantized_w4a16
-calibration_jsonl: data/phase2_sft/train.jsonl
-image_base_dir: data
+model_path: outputs/sft/selected
+train_file: data/sft/train.jsonl    # calibration samples are drawn from the SFT training set
+image_root: data
+output_dir: outputs/sft/selected-W4A16
 
-# Quantization parameters
+scheme: W4A16
 bits: 4
 group_size: 128
-num_samples: 5000    # Stratified by sleep stage
 iters: 200
+num_samples: 5000                   # stratified by sleep stage
 seqlen: 3140
+export_format: auto_round
+
+dataloader_num_workers: 4
 seed: 42
