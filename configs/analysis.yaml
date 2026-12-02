@@ -1,0 +1,48 @@
+# Rationale analyses (scripts/analyze_rationale.py)
+#
+# One section per sub-command; command-line options override these defaults.
+
+# Rule audit: an LLM judge decides whether each rationale affirms the criteria of the
+# ground-truth stage. Credentials are read from DASHSCOPE_API_KEY and DASHSCOPE_BASE_URL.
+rule_audit:
+  num_workers: 64                   # concurrent judge requests
+  max_retries: 3
+  n_resamples: 1000                 # recording-level bootstrap
+  seed: 42
+
+# Expert rating sample: stage-stratified epochs per recording.
+expert_sampling:
+  epochs_per_recording: 10
+  seed: 42
+
+# Attention from located phrases to channels, waveform windows, and adjacent epochs.
+attention:
+  data_root: data                   # <data_root>/<dataset>/{signals,events}/<recording>.*
+  num_processes: 8                  # event detection
+  kc_detector_python: null          # interpreter of the K-complex detector environment
+  kc_detector_repo: null            # local clone of the K-complex detector repository
+  model_path: models/SleepVLM-3B
+  prompt: sft_fine
+  device: cuda:0
+  n_resamples: 1000                 # bootstrap of the temporal curves
+  seed: 42
+
+# Occlusion of channel groups and of the adjacent epochs.
+occlusion:
+  data_root: data                   # <data_root>/<dataset>/signals/<recording>.npz
+  num_processes: 8                  # rendering and statistics
+  model_path: models/SleepVLM-3B
+  prompt: sft_fine
+  api_base: [http://127.0.0.1:8000/v1]
+  num_workers: 64
+  vllm_launcher: ""
+  port: 8000
+
+# Waveform readout after WPT.
+wpt_readout:
+  data_root: data                   # <data_root>/<dataset>/{images,wpt_targets}/
+  max_tokens: 4096
+  api_base: [http://127.0.0.1:8000/v1]
+  num_workers: 64
+  vllm_launcher: ""
+  port: 8000
