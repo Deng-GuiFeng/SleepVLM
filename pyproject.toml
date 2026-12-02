@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sleepvlm"
+version = "1.0.0"
+description = "SleepVLM: a rule-grounded vision-language model for auditable sleep staging"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Guifeng Deng" }]
+dependencies = [
+    "torch==2.9.1",
+    "torchvision==0.24.1",
+    "transformers==5.2.0",
+    "peft==0.19.1",
+    "accelerate",
+    "auto-round==0.13.1",
+    "flash-linear-attention==0.5.0",
+    "qwen-vl-utils",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "pandas",
+    "pyarrow",
+    "matplotlib",
+    "pillow",
+    "pyyaml",
+    "tqdm",
+    "requests",
+    "mne",
+    "yasa",
+    "beautifulsoup4",
+    "lxml",
+    "openai",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/Deng-GuiFeng/SleepVLM"
+Dataset = "https://github.com/Deng-GuiFeng/MASS-EX"
+
+[tool.setuptools.packages.find]
+include = ["sleepvlm*"]
+
+[tool.setuptools.package-data]
+"sleepvlm.prompts" = ["*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
